@@ -1,5 +1,5 @@
 -r requirements.txt
-ansible-core==2.22.1
+ansible-core==2.21.7
 ansible-lint==26.11.1
 bandit==1.9.4
 cfn-lint==1.64.0
