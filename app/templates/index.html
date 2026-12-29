@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Colour Contrast Checker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main>
+      <h1>Colour Contrast Checker</h1>
+      <p>Choose a background colour to see whether people can read text on it.</p>
+      <label for="colour">Choose a colour:</label>
+      <select id="colour">
+        {% for name, value in colours.items() %}
+        <option value="{{ value }}">{{ name }}</option>
+        {% endfor %}
+      </select>
+      <label for="custom">or pick your own:</label>
+      <input type="color" id="custom" value="#ff0000">
+      <div id="preview">
+        <p class="on-white">White text</p>
+        <p class="on-black">Black text</p>
+      </div>
+      <p id="result" role="status"></p>
+    </main>
+    <footer>Version {{ version }}</footer>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>

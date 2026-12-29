@@ -1,0 +1,148 @@
+---
+# Runs ON the web server, started by Systems Manager, so no SSH port is needed.
+# Safe to run again and again: it only changes what differs from this description.
+- name: Configure the web server and release the app
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    app_user: colourapp
+    app_root: /opt/colour-app
+    app_port: 8000
+    app_python: python3.12
+    # Passed in by scripts/deploy.sh:
+    #   release         Git commit being deployed
+    #   source_dir      folder where the release was unpacked
+    #   log_group_name  CloudWatch log group from the stack
+    release_dir: "{{ app_root }}/releases/{{ release }}"
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+
+    - name: Load CloudWatch agent settings
+      ansible.builtin.command:
+        argv:
+          - /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl
+          - -a
+          - fetch-config
+          - -m
+          - ec2
+          - -s
+          - -c
+          - file:/etc/colour-app-cloudwatch.json
+      changed_when: true
+
+  tasks:
+    - name: Install packages
+      ansible.builtin.dnf:
+        name:
+          - nginx
+          - "{{ app_python }}"
+          - "{{ app_python }}-pip"
+          - amazon-cloudwatch-agent
+        state: present
+      tags: [packages]
+
+    - name: Create a user with no login for the app
+      ansible.builtin.user:
+        name: "{{ app_user }}"
+        system: true
+        create_home: false
+        shell: /sbin/nologin
+
+    - name: Create the release folder
+      ansible.builtin.file:
+        path: "{{ release_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copy the app into the release folder
+      ansible.builtin.copy:
+        src: "{{ source_dir }}/{{ item }}"
+        dest: "{{ release_dir }}/"
+        owner: root
+        group: root
+        mode: "0644"
+        directory_mode: "0755"
+      loop:
+        - app
+        - requirements.txt
+
+    - name: Install the pinned Python packages for this release
+      ansible.builtin.pip:
+        requirements: "{{ release_dir }}/requirements.txt"
+        virtualenv: "{{ release_dir }}/venv"
+        virtualenv_command: "{{ app_python }} -m venv"
+
+    - name: Configure nginx as the front door
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/conf.d/colour-app.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Configure the CloudWatch agent
+      ansible.builtin.template:
+        src: cloudwatch-agent.json.j2
+        dest: /etc/colour-app-cloudwatch.json
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Load CloudWatch agent settings
+
+    - name: Remember which release is live now
+      ansible.builtin.stat:
+        path: "{{ app_root }}/current"
+      register: previous
+
+    - name: Release, check and roll back if unhealthy
+      block:
+        - name: Point the service at the new release
+          ansible.builtin.include_tasks: activate.yml
+          vars:
+            active_dir: "{{ release_dir }}"
+
+      rescue:
+        - name: Go back to the previous release
+          ansible.builtin.include_tasks: activate.yml
+          vars:
+            active_dir: "{{ previous.stat.lnk_source }}"
+          when:
+            - previous.stat.exists
+            - previous.stat.lnk_source != release_dir
+
+        - name: Fail the pipeline so the problem is visible
+          ansible.builtin.fail:
+            msg: >-
+              Release {{ release }} was unhealthy.
+              {{ 'The previous release is live again.' if previous.stat.exists and previous.stat.lnk_source != release_dir
+              else 'There was no earlier release to return to.' }}
+
+    - name: Apply changed settings now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Make sure nginx and the CloudWatch agent start now and at boot
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - nginx
+        - amazon-cloudwatch-agent
+
+    - name: Smoke test the whole path, through nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        return_content: true
+      register: page
+      until: page.status == 200 and 'Colour Contrast Checker' in page.content
+      retries: 5
+      delay: 2

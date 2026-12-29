@@ -1,0 +1,23 @@
+# Managed by Ansible. Changes made by hand are overwritten by the next deployment.
+[Unit]
+Description=Colour Contrast Checker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ app_user }}
+Group={{ app_user }}
+WorkingDirectory={{ active_dir }}
+Environment=APP_VERSION={{ active_dir | basename }}
+ExecStart={{ active_dir }}/venv/bin/gunicorn --bind 127.0.0.1:{{ app_port }} --workers 2 --no-control-socket "app.main:create_app()"
+Restart=always
+RestartSec=2
+
+# Limit what the process could do if it were ever compromised
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

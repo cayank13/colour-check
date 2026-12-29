@@ -1,0 +1,9 @@
+body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1c2733; }
+main { max-width: 40rem; margin: 3rem auto 1rem; padding: 2rem; background: #fff; border-radius: 12px; }
+label { font-weight: bold; margin-right: 0.4rem; }
+select, input { font-size: 1rem; margin-right: 1rem; min-height: 2.2rem; vertical-align: middle; }
+#preview { margin: 1.5rem 0; padding: 1.5rem; border: 1px solid #cbd3db; border-radius: 8px; font-size: 1.5rem; }
+#preview p { margin: 0.3rem 0; }
+.on-white { color: #fff; }
+.on-black { color: #000; }
+footer { text-align: center; color: #55626f; }

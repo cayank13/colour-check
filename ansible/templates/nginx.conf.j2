@@ -1,0 +1,24 @@
+# Managed by Ansible. Visitor IP addresses are deliberately not logged.
+log_format colour_app '[$time_local] "$request" $status $body_bytes_sent $request_time';
+
+server {
+    listen 80 default_server;
+    server_name _;
+    server_tokens off;
+    access_log /var/log/nginx/colour-app.log colour_app;
+
+    add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+
+    location / {
+        proxy_pass http://127.0.0.1:{{ app_port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /health {
+        access_log off;
+        proxy_pass http://127.0.0.1:{{ app_port }};
+    }
+}

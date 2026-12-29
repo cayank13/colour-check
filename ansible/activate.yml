@@ -1,0 +1,31 @@
+---
+# Makes active_dir the live release, restarts the app and proves that it is healthy.
+- name: Switch the current link
+  ansible.builtin.file:
+    src: "{{ active_dir }}"
+    dest: "{{ app_root }}/current"
+    state: link
+
+- name: Write the app service
+  ansible.builtin.template:
+    src: colour-app.service.j2
+    dest: /etc/systemd/system/colour-app.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Restart the app
+  ansible.builtin.systemd_service:
+    name: colour-app
+    state: restarted
+    enabled: true
+    daemon_reload: true
+
+- name: Check that the right version answers its health check
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/health"
+    return_content: true
+  register: health
+  until: health.status == 200 and (health.json | default({})).version | default('') == active_dir | basename
+  retries: 10
+  delay: 2
