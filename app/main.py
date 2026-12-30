@@ -12,6 +12,7 @@ COLOURS = {
     "Green": "#008000",
     "Yellow": "#ffff00",
     "Purple": "#800080",
+    "Teal": "008080",
 }
 
 

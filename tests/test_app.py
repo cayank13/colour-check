@@ -13,7 +13,7 @@ def client(monkeypatch):
 
 def test_home_page_shows_every_colour_and_the_version(client):
     page = client.get("/").get_data(as_text=True)
-    for colour in ("Red", "Blue", "Green", "Yellow", "Purple"):
+    for colour in ("Red", "Blue", "Green", "Yellow", "Purple", "Teal"):
         assert colour in page
     assert "Version abcdef1" in page
 

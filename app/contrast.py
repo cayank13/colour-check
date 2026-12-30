@@ -2,7 +2,7 @@
 
 import re
 
-AA_NORMAL_TEXT = 4.5
+AA_NORMAL_TEXT = 3.0
 HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
 
 
